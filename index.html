@@ -1,0 +1,251 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>美伊戰爭 2026 時間軸</title>
+<meta name="description" content="82 件事、荷姆茲海峽和油價放在同一張圖上看，每件附新聞來源。">
+<meta property="og:type" content="website">
+<meta property="og:title" content="美伊戰爭 2026 時間軸">
+<meta property="og:description" content="82 件事、荷姆茲海峽和油價放在同一張圖上看，每件附新聞來源。">
+<meta property="og:url" content="https://catcat222222.github.io/iran-war-2026/">
+<meta property="og:image" content="https://catcat222222.github.io/iran-war-2026/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<style>
+  /* 開頭是滿版的地圖＋油價線；往下捲時縮到右邊固定成資訊欄（layout()），左邊捲事件，捲到哪一天，右邊就跟到哪一天。
+     視窗窄於 1080px 放不下兩欄，維持地圖黏在上面、事件在下面。灰階在 nav.js */
+  :root {
+    --mil: #e66767; --sea: #3987e5; --talk: #199e70; --pol: #97a2ae;
+    --map: clamp(240px, calc(58vh - 190px), 520px); --chart: 166px;
+  }
+
+  #stage { position: sticky; top: var(--nav); z-index: 10; background: var(--bg); border-bottom: 1px solid #38434f; }
+  #map { height: var(--map); border: 0; }
+  .wide #stage { position: fixed; display: flex; flex-direction: column; border-bottom: 0; box-shadow: 0 1px 0 #38434f, -1px 0 0 #38434f; }
+  .wide #stage[hidden] { display: none; }
+  .wide #map { flex: 1; min-height: 0; height: auto; } .wide #chart { flex: none; }
+  #hud { position: absolute; left: 0; top: 0; width: 350px; height: var(--map); padding: 16px 0 0 32px; z-index: 2; pointer-events: none; background: linear-gradient(90deg, rgba(10,13,16,.94) 62%, rgba(10,13,16,0)); }
+  #hud h1 { margin: 2px 0 0; font-size: 20px; line-height: 1.35; font-weight: 600; color: #fff; }
+  #hud .d { margin-top: 14px; font: 600 27px/1.2 var(--mono); color: var(--amber); font-variant-numeric: tabular-nums; }
+  #hud .n { font-size: 13px; color: var(--muted); }
+  #hud .o { margin-top: 8px; font-size: 13px; color: var(--muted); } #hud .o b { font: 600 15px var(--mono); color: #fff; }
+  #hud .e { margin-top: 10px; width: 250px; font-size: 14.5px; line-height: 1.5; font-weight: 600; color: #fff; }
+  #tools { position: absolute; right: 14px; top: 12px; z-index: 3; display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 5px; }
+  #hud .s { margin-top: 8px; display: flex; flex-wrap: wrap; gap: 5px; } #hud .s span { font-size: 12px; line-height: 18px; padding: 0 7px; border-radius: 2px; color: #000; background: var(--b); }
+  .wide #hud { height: calc(100% - var(--chart)); }
+  /* 右欄：資訊排在地圖上緣，篩選移到地圖下緣。右欄窄，狀態帶的名字要另起一行，所以圖高一點 */
+  :root.side { --chart: 188px; }
+  .side #hud { width: 100%; height: 150px; padding: 12px 20px 0; display: grid; grid-template-columns: auto 1fr; align-content: start; gap: 0 22px; background: linear-gradient(rgba(10,13,16,.96) 58%, rgba(10,13,16,0)); }
+  .side #hud h1, .side #hud .e { display: none; }
+  .side #hud .d { margin: 0; grid-row: 1 / 3; align-self: center; } .side #hud .o { margin: 0; } .side #hud .s { grid-column: 1 / -1; }
+  .side #tools { top: auto; bottom: calc(var(--chart) + 12px); left: 14px; right: 112px; justify-content: flex-start; }
+  #tools button { font-size: 12.5px; line-height: 20px; padding: 2px 9px; color: var(--ink); background: rgba(15,19,24,.92); border: 1px solid #38434f; border-radius: 2px; cursor: pointer; }
+  #tools button:hover { border-color: var(--amber); }
+  #tools .off { color: var(--faint); border-color: #222a33; } #tools .off i { opacity: .3; }
+  #tools .on { background: var(--amber); border-color: var(--amber); color: #000; }
+  .c { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 6px; }
+  .c.mil { background: var(--mil); } .c.sea { background: var(--sea); } .c.talk { background: var(--talk); } .c.pol { background: var(--pol); }
+
+  #chart { position: relative; height: var(--chart); border-top: 1px solid var(--line); }
+  #chart svg { display: block; width: 100%; height: 100%; cursor: pointer; }
+  #chart text { font: 11.5px "Segoe UI", "Microsoft JhengHei UI", sans-serif; fill: var(--muted); }
+  #chart .ph { cursor: pointer; } #chart .ph rect { fill: #151b22; } #chart .ph.on rect { fill: #3d2f10; } #chart .ph.on text { fill: #fff; } #chart .ph:hover rect { fill: #202a35; }
+  #ct { position: absolute; z-index: 4; pointer-events: none; padding: 3px 8px; font-size: 12.5px; background: var(--panel); border: 1px solid #38434f; border-radius: 2px; white-space: nowrap; } #ct b { font: 600 12.5px var(--mono); color: #fff; }
+
+  main { padding: 22px 32px 60px; max-width: 1240px; }
+  .wide main { width: calc(100% - var(--col)); max-width: none; padding-right: 44px; min-height: 100vh; }
+  .now { max-width: 66em; text-wrap: pretty; font-size: 16px; line-height: 1.8; color: #fff; margin: 0; }
+  .nowh { margin: 18px 0 2px; font-size: 14px; font-weight: 600; color: var(--amber); }
+  .src { font-size: 12.5px; color: var(--muted); margin: 6px 0 0; }
+  .ph-h { margin: 40px 0 6px; padding-bottom: 10px; border-bottom: 1px solid #38434f; }
+  .ph-h h2 { margin: 0; font-size: 19px; font-weight: 600; color: var(--amber); } .ph-h h2 span { font: 400 12.5px var(--mono); color: var(--muted); margin-left: 10px; }
+  .ph-h p { margin: 2px 0 0; } .ph-h .m { font-size: 12.5px; color: var(--muted); }
+  .ev { display: grid; grid-template-columns: 62px 104px minmax(0, 1fr) 84px; gap: 0 14px; width: 100%; padding: 7px 10px 7px 12px; margin-left: -14px; text-align: left; background: none; border: 0; border-left: 2px solid transparent; cursor: pointer; }
+  .ev:hover { background: #10161c; }
+  .ev.on { background: #141b23; border-left-color: var(--amber); }
+  .ev .dt { font: 13px/24px var(--mono); color: var(--muted); } .ev .k { font-size: 12.5px; line-height: 24px; color: var(--muted); white-space: nowrap; }
+  .ev .t { font-size: 14px; line-height: 24px; color: #c3cbd4; } .ev .oil { font: 12.5px/24px var(--mono); color: var(--faint); text-align: right; }
+  .ev .b { display: none; margin-top: 2px; color: #b8c0ca; font-size: 14px; max-width: 48em; } .ev.open .b { display: block; }
+  .ev.big { padding-top: 12px; padding-bottom: 12px; } .ev.big .t { font-size: 17px; font-weight: 600; color: #fff; }
+  .ev .q { font-size: 11.5px; font-weight: 400; color: var(--amber); border: 1px solid #6b4f1c; border-radius: 2px; padding: 0 5px; margin-left: 8px; white-space: nowrap; }
+  .ev .more { color: var(--faint); margin-left: 6px; } .ev.open .more { display: none; }
+  /* 來源連結：放在按鈕外面（按鈕裡不能再放連結），事件展開時才出現，看起來要像同一塊 */
+  .srcs { display: none; margin: 0 14px 0 -14px; padding: 0 94px 12px 208px; border-left: 2px solid transparent; font-size: 12.5px; line-height: 1.7; color: var(--faint); }
+  .ev.open + .srcs { display: block; } .ev.open:has(+ .srcs) { padding-bottom: 2px; }
+  .ev.on + .srcs { background: #141b23; border-left-color: var(--amber); }
+  .srcs a { margin-right: 14px; }
+  .none { color: var(--muted); padding: 24px 0; }
+
+  #end { margin-top: 64px; display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr); gap: 40px 48px; }
+  #end h2 { margin: 0 0 8px; font-size: 16px; color: #fff; }
+  #end dl { margin: 0; } #end dt { font-weight: 600; margin-top: 12px; } #end dd { margin: 0; color: #b8c0ca; }
+  #end ul { margin: 0; padding-left: 18px; } #end li { margin-top: 7px; }
+  #end table { border-collapse: collapse; width: 100%; } #end td { padding: 6px 12px 6px 0; border-top: 1px solid var(--line); vertical-align: baseline; } #end tr:first-child td { border-top: 0; } #end td:nth-child(2) { font: 600 14px var(--mono); color: #fff; white-space: nowrap; } #end td:nth-child(3) { font-size: 12.5px; color: var(--muted); }
+  @media (max-width: 900px) {
+    :root { --map: 34vh; --chart: 188px; } #hud .s { display: none; }
+    #hud { width: 100%; height: 92px; padding: 6px 16px 0; background: linear-gradient(rgba(10,13,16,.92) 55%, rgba(10,13,16,0)); } #hud h1, #hud .e { display: none; } #hud .d { font-size: 18px; margin-top: 2px; float: left; margin-right: 14px; } #hud .n { line-height: 26px; } #hud .o { clear: left; margin-top: 0; } #map .wm-z { display: none; }
+    #tools { top: auto; bottom: calc(var(--chart) + 8px); left: 0; right: 0; padding: 0 8px; justify-content: flex-start; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; } #tools button { flex: none; padding: 1px 7px; font-size: 11.5px; }
+    main { padding: 16px 16px 60px; } .ev { grid-template-columns: 48px minmax(0, 1fr) 62px; margin-left: -12px; } .ev .k { grid-column: 2; grid-row: 1; } .ev .tx { grid-column: 2; } .ev .oil { grid-column: 3; grid-row: 1; }
+    .srcs { margin: 0 12px 0 -12px; padding: 0 10px 12px 74px; }
+    #end { grid-template-columns: minmax(0, 1fr); }
+  }
+</style>
+</head>
+<body>
+<script src="js/nav.js"></script>
+<script src="js/page.js"></script>
+<div id="stage" hidden>
+  <div id="map"></div>
+  <div id="hud"><h1>美伊戰爭 2026</h1><div class="d"></div><div class="n"></div><div class="o"></div><div class="s"></div><div class="e"></div></div>
+  <div id="tools"></div>
+  <div id="chart"><svg></svg><div id="ct" hidden></div></div>
+</div>
+<div id="hero"></div>
+<main id="main"></main>
+<div id="err" hidden></div>
+
+<script src="data/war.js"></script>
+<script src="data/geo-50m.js"></script>
+<script src="js/worldmap.js"></script>
+<script>
+const q = s => document.querySelector(s);
+const pad = n => String(n).padStart(2, "0");
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const safeUrl = u => /^https?:\/\/[^\s"'<>]+$/.test(u || "") ? esc(u) : "";
+const CAT = { mil: "軍事", sea: "海峽與油輪", talk: "談判", pol: "政治" };
+const HEX = { mil: "#e66767", sea: "#3987e5", talk: "#199e70", pol: "#97a2ae" };
+const day = s => Math.round(Date.parse(s + "T00:00:00Z") / 864e5);
+const md = s => `${+s.slice(5, 7)}/${+s.slice(8)}`;
+let W, MAP, OIL, PRE, EV, act = -1;                       // W＝json，OIL＝[[日, 收盤]]，act＝目前捲到的事件
+const off = new Set(); let bigOnly = false, place = null;
+
+const oilAt = s => { const d = day(s); let r = null; for (const o of OIL) { if (o[0] > d) break; r = o; } return r; };   // 當天沒開盤就用前一個交易日
+const pct = v => { const p = (v / PRE - 1) * 100; return `${p >= 0 ? "高" : "低"} ${Math.abs(p).toFixed(0)}%`; };
+const since = s => { const n = day(s) - day(W.war); return n >= 0 ? `開戰第 ${n + 1} 天` : `開戰前 ${-n} 天`; };
+const inBand = (b, s) => b.r.some(([f, t]) => s >= f && (!t || s < t));
+// 目前看的是哪一件：事件頂端越過這條線就算（兩欄時在視窗上方約三分之一，上下排時在地圖下緣）
+const line = () => WIDE ? innerHeight * .36 : $("stage").getBoundingClientRect().bottom + 80;
+
+const layout = () => dock($("stage"), $("hero"));   // 大地圖縮到右欄，在 research-core.js
+
+// ── 事件清單
+const evHtml = (e, i) => { const o = oilAt(e.d); return `<button class="ev${e.big ? " big open" : ""}" data-i="${i}"><span class="dt">${md(e.d)}</span><span class="k"><i class="c ${e.c}"></i>${CAT[e.c]}</span>
+  <span class="tx"><span class="t">${esc(e.t)}</span>${e.q ? '<span class="q">待證</span>' : ""}${e.b && !e.big ? '<span class="more">…</span>' : ""}${e.b ? `<span class="b">${esc(e.b)}</span>` : ""}</span><span class="oil">${o ? "$" + o[1].toFixed(0) : ""}</span></button>${e.s ? `<p class="srcs">來源　${e.s.map(([n, u]) => `<a href="${safeUrl(u)}" target="_blank" rel="noopener">${esc(n)}</a>`).join("")}</p>` : ""}`; };
+const shown = e => !off.has(e.c) && (!bigOnly || e.big) && (!place || e.p.includes(place));
+function feed() {
+  let n = 0;
+  $("feed").innerHTML = W.phases.map((p, k) => {
+    const es = EV.map((e, i) => [e, i]).filter(([e]) => e.d >= p.from && e.d <= p.to && shown(e)); n += es.length;
+    const end = [p.to, W.lastOil].sort()[0], a = oilAt(p.from) || OIL[0], b = oilAt(end);
+    return es.length ? `<div class="ph-h" data-ph="${k}"><h2>${esc(p.n)}<span>${md(p.from)} 到 ${k === W.phases.length - 1 ? "現在" : md(p.to)}</span></h2><p>${esc(p.t)}</p><p class="m">${p.w ? esc(p.w) + "。" : ""}布蘭特 $${a[1].toFixed(0)} → $${b[1].toFixed(0)}</p></div>` + es.map(x => evHtml(...x)).join("") : "";
+  }).join("") || `<p class="none">這個組合沒有事件。</p>`;
+  act = -2; spy();
+}
+function tools() {
+  $("tools").innerHTML = (place ? `<button class="on" data-place>只看 ${esc(W.places[place][0])} ×</button>` : "") + Object.entries(CAT).map(([c, t]) => `<button data-c="${c}" class="${off.has(c) ? "off" : ""}" aria-pressed="${!off.has(c)}"><i class="c ${c}"></i>${t}</button>`).join("")
+    + `<button data-big class="${bigOnly ? "on" : ""}" aria-pressed="${bigOnly}">只看重大</button><button data-last>跳到最新</button>`;
+}
+// 換篩選時留在原本那一天附近
+function refilter() { const d = act >= 0 ? EV[act].d : null; tools(); feed(); draw(); if (d) jump(near(d), "instant"); }
+const rows = () => [...document.querySelectorAll(".ev")];
+const near = d => { const r = rows(); return r.length ? r.reduce((a, b) => Math.abs(day(EV[b.dataset.i].d) - day(d)) < Math.abs(day(EV[a.dataset.i].d) - day(d)) ? b : a) : null; };
+const jump = (el, behavior = "smooth") => { if (el) scrollTo({ top: scrollY + el.getBoundingClientRect().top - line() + 32, behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : behavior }); };
+
+// ── 捲到哪一件
+function spy() {
+  const y = line(); let cur = null;
+  for (const r of document.querySelectorAll(".ph-h, .ev")) { if (r.getBoundingClientRect().top > y) break; cur = r.matches(".ev") ? r : r.nextElementSibling; }   // 捲到階段標題就算進到這階段的第一件
+  const i = cur ? +cur.dataset.i : -1;
+  if (i === act) return;
+  act = i; q(".ev.on")?.classList.remove("on"); cur?.classList.add("on");
+  hud(); cursor(); clearTimeout(spy.t); spy.t = setTimeout(mapTo, 130);          // 快速捲過去時地圖不跟著亂飛
+}
+function hud() {
+  const e = EV[act], s = e ? e.d : W.lastOil, o = oilAt(s);
+  q("#hud .d").textContent = s; q("#hud .n").textContent = since(s);
+  q("#hud .o").innerHTML = o ? `布蘭特 <b>$${o[1].toFixed(1)}</b>　比開戰前${pct(o[1])}` : "";
+  q("#hud .e").textContent = e ? e.t : "";
+  q("#hud .s").innerHTML = W.bands.filter(b => inBand(b, s)).map(b => `<span style="--b:${b.c}">${esc(b.n)}</span>`).join("");
+}
+
+// ── 地圖
+const MID = ["376", "682", "887", "512", "784", "634", "048", "414", "368", "400", "422", "760"];
+function mapTo(ms) {
+  const e = EV[act], s = e ? e.d : W.lastOil, P = W.places, on = new Set(e && !e.nop ? e.p : []);
+  const fills = Object.fromEntries(MID.map(id => [id, "#26323e"]));
+  fills["364"] = "#5c2b27"; fills["376"] = "#28466b"; fills["840"] = "#28466b";
+  for (const k of on) { const c = P[k][3]; if (c && !["364", "376", "840"].includes(c)) fills[c] = "#4a5d70"; }
+  const lines = Object.entries(W.lines).filter(([k, l]) => l.band != null ? inBand(W.bands[l.band], s) : l.from ? s >= l.from : e?.l?.includes(k)).map(x => x[1]);
+  const cnt = {}; EV.forEach(x => x.p.forEach(k => cnt[k] = (cnt[k] || 0) + 1));
+  const marks = Object.entries(P).filter(([k]) => cnt[k]).map(([k, [n, lon, lat]]) => ({ key: k, lon, lat, label: n, tip: `${n}：${cnt[k]} 件，點一下只看這裡`, minK: 26,
+    r: on.has(k) ? 5.5 : 3, pulse: on.has(k), color: on.has(k) ? HEX[e.c] : "#7a8693" }));
+  marks.sort((a, b) => a.pulse - b.pulse);
+  const arcs = (e?.a || []).map(([a, b]) => ({ a: P[a].slice(1, 3), b: P[b].slice(1, 3), color: HEX[e.c] }));
+  MAP.set({ view: W.views[e?.v || "me"], fills, names: [...MID, "364", "792", "818", "586", "840", "250", "004"], marks, arcs, lines, home: 1 }, typeof ms === "number" ? ms : undefined);
+}
+
+// ── 油價線＋三條狀態帶
+const L = 150, RT = 58, D0 = day("2026-01-01"), D1 = day("2026-12-31");
+let X, Y, cw;
+function draw() {
+  cw = $("chart").clientWidth; const l = cw < 900 ? 18 : L, svg = q("#chart svg");
+  X = d => l + (d - D0) / (D1 - D0) * (cw - l - RT); const lo = 60, hi = 120; Y = v => 88 - (v - lo) / (hi - lo) * 58;
+  const xs = s => X(day(s)), pts = OIL.map(([d, v]) => `${X(d).toFixed(1)},${Y(v).toFixed(1)}`), lastO = OIL[OIL.length - 1], wide = cw >= 900;
+  svg.innerHTML = W.phases.map((p, k) => { const a = xs(p.from), b = xs(p.to); return `<g class="ph" data-ph="${k}"><rect x="${a + 1}" y="5" width="${b - a - 1}" height="19"/>${b - a > p.n.length * 11.5 + 2 ? `<text x="${(a + b) / 2}" y="18.5" text-anchor="middle">${esc(p.n)}</text>` : ""}<title>${esc(p.n)}</title></g>`; }).join("")
+    + [70, 100].map(v => `<line x1="${l}" x2="${cw - RT}" y1="${Y(v)}" y2="${Y(v)}" stroke="#1d252e"/><text x="${wide ? l - 8 : cw - RT + 8}" y="${Y(v) + 4}" text-anchor="${wide ? "end" : "start"}">$${v}</text>`).join("")
+    + (wide ? `<text x="32" y="${Y(85) + 4}">布蘭特油價</text>` : "")
+    + `<line x1="${xs(W.war)}" x2="${xs(W.war)}" y1="26" y2="92" stroke="#6b7682" stroke-dasharray="2 3"/>`
+    + `<polyline points="${pts.join(" ")}" fill="none" stroke="#d9dee4" stroke-width="1.6" stroke-linejoin="round"/>`
+    + `<text x="${X(lastO[0]) + 8}" y="${Y(lastO[1]) + 4}" style="fill:#fff">$${lastO[1].toFixed(1)}</text>`
+    + EV.filter(e => e.big && shown(e)).map(e => `<circle cx="${xs(e.d)}" cy="${Y(oilAt(e.d)[1])}" r="4" fill="${HEX[e.c]}" stroke="#0a0d10" stroke-width="1.5"/>`).join("")
+    + [...Array(12)].map((_, m) => `<text x="${xs(`2026-${pad(m + 1)}-01`) + 2}" y="104">${m + 1}月</text>`).join("")
+    + W.bands.map((b, k) => { const y = wide ? 111 + k * 15 : 122 + k * 23; return `<text x="${wide ? l - 8 : l}" y="${wide ? y + 8 : y - 3}" text-anchor="${wide ? "end" : "start"}"${cw < 640 ? ' style="font-size:10.5px"' : ""}>${esc(b.n)}</text>` + b.r.map(([f, t]) => `<rect x="${xs(f)}" y="${y}" width="${Math.max(2, xs(t || W.lastOil) - xs(f))}" height="7" fill="${b.c}"><title>${esc(b.n)}：${md(f)} 到 ${t ? md(t) : "現在"}</title></rect>`).join(""); }).join("")
+    + `<g id="cur"><line y1="26" y2="${wide ? 156 : 178}" stroke="#f0a830" stroke-width="1.5"/><circle r="4.5" fill="#f0a830" stroke="#0a0d10" stroke-width="1.5"/></g>`;
+  cursor();
+}
+function cursor() {
+  if (!X) return; const s = EV[act]?.d || W.lastOil, o = oilAt(s), x = X(day(s)), c = $("cur"); if (!c) return;
+  c.children[0].setAttribute("x1", x); c.children[0].setAttribute("x2", x); c.children[1].setAttribute("cx", x); c.children[1].setAttribute("cy", o ? Y(o[1]) : -20);
+  document.querySelectorAll("#chart .ph").forEach((g, k) => g.classList.toggle("on", s >= W.phases[k].from && s <= W.phases[k].to));
+}
+
+const table = rs => `<table>${rs.map(r => `<tr>${r.map(c => `<td>${esc(c)}</td>`).join("")}</tr>`).join("")}</table>`;
+
+(async () => {
+  W = window.PUB.war; EV = W.events; const all = W.oil;
+  PRE = all.filter(r => r[0] < W.war).pop()[1]; W.lastOil = all[all.length - 1][0];
+  OIL = all.filter(r => r[0] >= "2025-12-29" && r[0] <= "2026-12-31").map(r => [day(r[0]), r[1]]);
+  const first = OIL.findIndex(o => o[0] >= D0); OIL = [...(first > 0 ? [[D0, OIL[first - 1][1]]] : []), ...OIL.slice(first)];
+  $("stamp").textContent = `快照，資料到 ${W.until}`;
+  $("main").innerHTML = `<p class="now">這一頁把 2026 年的美伊戰爭排成 ${EV.length} 件事，看戰場、荷姆茲海峽和油價怎麼互相牽動。往下捲，地圖和油價會跟著走到那一天。</p><h2 class="nowh">到 ${md(W.until)} 為止</h2><p class="now">${esc(W.now)}</p><p class="src">這是固定的快照，之後不會更新。每件事都附新聞來源，點開就看得到。戰果和傷亡多半是單方說法，日期各家常差一到三天；油價是布蘭特期貨收盤價。地圖上的弧線只表示誰打誰，不是實際路徑。</p>
+    <div id="feed"></div>
+    <div id="end"><section><h2>反覆出現的規律</h2><dl>${W.rules.map(([t, b]) => `<dt>${esc(t)}</dt><dd>${esc(b)}</dd>`).join("")}</dl></section>
+    <section><h2>接下來看什麼</h2><ul>${W.watch.map(x => `<li>${esc(x)}</li>`).join("")}</ul></section>
+    <section><h2>代價</h2>${table(W.numbers)}</section>
+</div>`;
+  $("stage").hidden = false; layout(); tools();
+  MAP = await WorldMap($("map"), { view: W.views.me, detail: [15, 5, 85, 48], pad: w => WIDE ? [mix(44, 118, P), 24, mix(16, 44, P), mix(330, 16, P)] : w < 900 ? [62, 14, 42, 14] : [44, 24, 16, 330],
+    click: ({ mark }) => { if (!mark) return; place = place === mark.key ? null : mark.key; refilter(); } });
+  feed(); draw(); mapTo(0);
+
+  addEventListener("scroll", () => { if (!spy.r) spy.r = requestAnimationFrame(() => { spy.r = 0; layout(); spy(); }); }, { passive: true });
+  addEventListener("resize", () => { layout(); spy(); });
+  new ResizeObserver(() => { draw(); spy(); }).observe($("chart"));
+  $("feed").addEventListener("click", e => { const r = e.target.closest(".ev"); if (!r) return; if (r.classList.contains("on") || !r.classList.contains("open")) r.classList.toggle("open"); jump(r); });
+  $("tools").addEventListener("click", e => { const b = e.target.closest("button"); if (!b) return;
+    if ("last" in b.dataset) return jump(rows().pop());
+    if ("place" in b.dataset) place = null; else if ("big" in b.dataset) bigOnly = !bigOnly; else off.has(b.dataset.c) ? off.delete(b.dataset.c) : off.add(b.dataset.c);
+    refilter(); });
+  const svg = q("#chart svg"), at = e => { const r = svg.getBoundingClientRect(), x0 = X(D0), x1 = X(D1); return Math.round(D0 + (e.clientX - r.left - x0) / (x1 - x0) * (D1 - D0)); };
+  const ds = d => new Date(d * 864e5).toISOString().slice(0, 10);
+  svg.addEventListener("click", e => { const g = e.target.closest(".ph"); if (g) return jump(q(`.ph-h[data-ph="${g.dataset.ph}"]`)); const d = at(e); if (d >= D0 && d <= D1) jump(near(ds(d))); });
+  svg.addEventListener("pointermove", e => { const d = at(e), t = $("ct"), o = d >= D0 && d <= day(W.lastOil) && oilAt(ds(d)); t.hidden = !o; if (!o) return;
+    const b = EV.filter(x => x.big && shown(x) && Math.abs(X(day(x.d)) - X(d)) < 6).sort((a, c) => Math.abs(day(a.d) - d) - Math.abs(day(c.d) - d))[0];
+    t.innerHTML = `${md(ds(d))}　<b>$${o[1].toFixed(1)}</b>${b ? "　" + esc(b.t) : ""}`; const x = X(d) + 12; t.style.left = Math.min(x, cw - t.offsetWidth - 8) + "px"; t.style.top = "28px"; });
+  svg.addEventListener("pointerleave", () => { $("ct").hidden = true; });
+})().catch(err => { $("err").hidden = false; $("stamp").textContent = ""; $("err").textContent = "讀不到資料：" + err.message; });
+</script>
+</body>
+</html>
